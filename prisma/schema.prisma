@@ -1,0 +1,168 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String?  // ⭐ NULL banana hai (Google users ke liye)
+  firstName String   @map("first_name")
+  lastName  String   @map("last_name")
+  phone     String?
+  avatar    String?
+  role      Role     @default(USER)
+  isActive  Boolean  @default(true) @map("is_active")
+  isBlock   Boolean  @default(false) 
+  
+  // ⭐ NEW FIELDS - Add these
+  googleId       String?  @unique @map("google_id")
+  provider       String   @default("local") // "local" or "google"
+  profilePicture String?  @map("profile_picture")
+  
+  // Company relationship
+  companies Company[]
+  
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("users")
+}
+
+model Company {
+  id              String   @id @default(uuid())
+  name            String
+  email           String   @unique
+  phone           String?
+  website         String?
+  description     String?  @db.Text
+  logo            String?
+  address         String?  @db.Text
+  city            String?
+  state           String?
+  country         String?
+  pincode         String?
+  gst             String?  @unique // GST number for Indian companies
+  pan             String?  // PAN number
+  establishedYear Int?     @map("established_year")
+  employeeCount   String?  @map("employee_count") // e.g., "1-10", "11-50", etc.
+  industry        String?
+  isVerified      Boolean  @default(false) @map("is_verified")
+  isActive        Boolean  @default(true) @map("is_active")
+  
+  // Owner relationship
+  ownerId         String   @unique @map("owner_id")
+  owner           User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  
+  // Products relationship
+  products        Product[]
+  
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@index([ownerId])
+  @@index([industry])
+  @@index([city])
+  @@index([isActive])
+  @@map("companies")
+}
+
+model Product {
+  id          String   @id @default(uuid())
+  name        String
+  description String?  @db.Text
+  price       Decimal  @db.Decimal(10, 2)
+  currency    String   @default("INR")
+  features    Json?
+  images      Json?
+  category    String?
+  brand       String?
+  stock       Int      @default(0)
+  isActive    Boolean  @default(true) @map("is_active")
+  
+  // Company relationship (changed from User to Company)
+  companyId   String   @map("company_id")
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([companyId])
+  @@index([category])
+  @@index([isActive])
+  @@map("products")
+}
+
+enum Role {
+  USER
+  ADMIN
+  MODERATOR
+}
+
+// ==================== CONTACT MODULE ====================
+model Contact {
+  id        String   @id @default(uuid())
+  name      String
+  email     String?
+  phone     String
+  message   String?  @db.Text
+  company   String?
+  source    String?  @default("website") // website, landing_page
+  status    ContactStatus @default(NEW)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  isDeleted Boolean  @default(false)
+  
+  // Relation
+  meetings  Meeting[]
+  
+  @@index([status])
+  @@index([createdAt])
+  @@map("contacts")
+}
+
+enum ContactStatus {
+  NEW
+  CONTACTED
+  CLOSED
+}
+
+// ==================== MEETING MODULE ====================
+model Meeting {
+  id              String        @id @default(uuid())
+  contactId       String?
+  calendlyEventId String?       @unique
+  calendlyLink    String?
+  meetingType     MeetingType
+  startTime       DateTime?
+  endTime         DateTime?
+  status          MeetingStatus @default(PENDING)
+  metadata        Json?         // Store additional Calendly data
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  
+  // Relation
+  contact         Contact?      @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  
+  @@index([contactId])
+  @@index([status])
+  @@index([calendlyEventId])
+  @@map("meetings")
+}
+
+enum MeetingType {
+  DEMO
+  INTERVIEW
+  SUPPORT
+}
+
+enum MeetingStatus {
+  PENDING
+  SCHEDULED
+  CANCELLED
+  COMPLETED
+}
